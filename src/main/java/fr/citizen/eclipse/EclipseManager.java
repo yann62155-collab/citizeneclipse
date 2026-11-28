@@ -558,8 +558,8 @@ public final class EclipseManager {
             y = air.getY();
         }
         mob.moveTo(pos.getX() + 0.5, y, pos.getZ() + 0.5, rnd.nextFloat() * 360F, 0F);
-        EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
-        if (mob.isSpawnCancelled()) {
+        finalizeEclipseSpawn(mob, level, pos, c);
+        if (!c.ignorerProtections && mob.isSpawnCancelled()) {
             mob.discard();
             return false;
         }
@@ -576,6 +576,24 @@ public final class EclipseManager {
         level.addFreshEntityWithPassengers(mob);
         mob.getSelfAndPassengers().forEach(e -> eclipseMobs.add(e.getUUID()));
         return true;
+    }
+
+    /**
+     * Prépare une créature d'éclipse. Avec « ignorerProtections », on n'émet pas l'événement de spawn
+     * NeoForge que les mods de protection (régions, claims, villages) utilisent pour bloquer les monstres.
+     */
+    @SuppressWarnings("deprecation")
+    private static void finalizeEclipseSpawn(Mob mob, ServerLevel level, BlockPos pos, EclipseConfig.Creatures c) {
+        if (c.ignorerProtections) {
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
+        } else {
+            EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
+        }
+    }
+
+    /** Une créature d'éclipse doit-elle passer outre une interdiction d'apparition ? */
+    public boolean shouldForceJoin(Entity entity) {
+        return running && EclipseConfig.get().creatures.ignorerProtections && entity.getTags().contains(MOB_TAG);
     }
 
     private static void markEclipseMob(Mob mob, EclipseConfig.Creatures c) {
@@ -771,7 +789,7 @@ public final class EclipseManager {
             monk.discard();
             return null;
         }
-        EventHooks.finalizeMobSpawn(monk, level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
+        finalizeEclipseSpawn(monk, level, pos, cfg.creatures);
         monk.setHealth(monk.getMaxHealth());
         markEclipseMob(monk, cfg.creatures);
         level.addFreshEntity(monk);

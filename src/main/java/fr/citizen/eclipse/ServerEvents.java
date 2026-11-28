@@ -4,6 +4,7 @@ import fr.citizen.eclipse.command.EclipseCommand;
 import fr.citizen.eclipse.config.EclipseConfig;
 import fr.citizen.eclipse.web.EclipseWebServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -57,6 +58,18 @@ public class ServerEvents {
         if (event.getLevel().isClientSide()) return;
         if (EclipseManager.get().onEntityJoin(event.getEntity(), event.loadedFromDisk())) {
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Passe en dernier : si un mod de protection (région, claim, village) a annulé l'apparition
+     * d'une créature d'éclipse, on la rétablit. Les autres monstres restent bloqués.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public void onEntityJoinForce(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !event.isCanceled()) return;
+        if (EclipseManager.get().shouldForceJoin(event.getEntity())) {
+            event.setCanceled(false);
         }
     }
 
