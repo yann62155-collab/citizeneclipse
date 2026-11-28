@@ -20,7 +20,14 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import net.neoforged.fml.loading.FMLPaths;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -184,7 +191,44 @@ public final class EclipseWebServer {
             arr.add(o);
         }
         root.add("eclipses", arr);
+        JsonArray ev = new JsonArray();
+        for (JsonObject o : externalEvents()) ev.add(o);
+        root.add("evenements", ev);
         return root.toString();
+    }
+
+    /**
+     * Événements publiés par les autres mods Citizen (ex. citizenregeneration) dans le dossier
+     * citizen_calendrier/ du serveur : un fichier JSON par mod, {"evenements":[{id,type,titre,icone,couleur,debut,fin,description}]}.
+     */
+    private static List<JsonObject> externalEvents() {
+        List<JsonObject> out = new ArrayList<>();
+        Path dir = FMLPaths.GAMEDIR.get().resolve("citizen_calendrier");
+        if (!Files.isDirectory(dir)) return out;
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
+            for (Path f : ds) {
+                try {
+                    JsonElement el = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8));
+                    if (!el.isJsonObject() || !el.getAsJsonObject().has("evenements")) continue;
+                    String src = el.getAsJsonObject().has("source") ? el.getAsJsonObject().get("source").getAsString() : f.getFileName().toString();
+                    for (JsonElement e : el.getAsJsonObject().getAsJsonArray("evenements")) {
+                        if (!e.isJsonObject() || !e.getAsJsonObject().has("debut")) continue;
+                        JsonObject o = e.getAsJsonObject();
+                        o.addProperty("source", src);
+                        out.add(o);
+                    }
+                } catch (Exception ignored) {
+                    // fichier en cours d'écriture ou invalide : ignoré
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        out.sort((a, b) -> Long.compare(a.get("debut").getAsLong(), b.get("debut").getAsLong()));
+        return out;
+    }
+
+    private static String icsText(String s) {
+        return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n");
     }
 
     private static String ics() {
@@ -194,7 +238,7 @@ public final class EclipseWebServer {
                 .append("VERSION:2.0").append(nl)
                 .append("PRODID:-//Citizen//Eclipse//FR").append(nl)
                 .append("CALSCALE:GREGORIAN").append(nl)
-                .append("X-WR-CALNAME:Éclipses Citizen").append(nl);
+                .append("X-WR-CALNAME:Calendrier Citizen").append(nl);
         String stamp = ICS.format(Instant.now());
         for (Eclipse e : EclipseSchedule.get().snapshot()) {
             sb.append("BEGIN:VEVENT").append(nl)
@@ -211,6 +255,22 @@ public final class EclipseWebServer {
                     .append("ACTION:DISPLAY").append(nl)
                     .append("DESCRIPTION:Éclipse sur Citizen dans 30 minutes").append(nl)
                     .append("END:VALARM").append(nl)
+                    .append("END:VEVENT").append(nl);
+        }
+        for (JsonObject o : externalEvents()) {
+            long debut = o.get("debut").getAsLong();
+            long fin = o.has("fin") ? o.get("fin").getAsLong() : debut + 600_000L;
+            String titre = o.has("titre") ? o.get("titre").getAsString() : "Événement";
+            String icone = o.has("icone") ? o.get("icone").getAsString() + " " : "";
+            String desc = o.has("description") ? o.get("description").getAsString() : "";
+            String id = o.has("id") ? o.get("id").getAsString() : (titre.hashCode() + "-" + debut);
+            sb.append("BEGIN:VEVENT").append(nl)
+                    .append("UID:").append(id).append("@citizen").append(nl)
+                    .append("DTSTAMP:").append(stamp).append(nl)
+                    .append("DTSTART:").append(ICS.format(Instant.ofEpochMilli(debut))).append(nl)
+                    .append("DTEND:").append(ICS.format(Instant.ofEpochMilli(fin))).append(nl)
+                    .append("SUMMARY:").append(icsText(icone + titre)).append(nl)
+                    .append("DESCRIPTION:").append(icsText(desc)).append(nl)
                     .append("END:VEVENT").append(nl);
         }
         sb.append("END:VCALENDAR").append(nl);
