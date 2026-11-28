@@ -115,6 +115,12 @@ public final class EclipseConfig {
         public boolean resistantsAuSoleil = true;
         public boolean disparaissentALaFin = true;
         public boolean ignorerCreatifSpectateur = true;
+        /**
+         * Les créatures et moines d'éclipse apparaissent même dans les zones protégées
+         * (villages, régions façon WorldGuard, claims qui interdisent le spawn des monstres).
+         * Seules les créatures d'éclipse passent : les règles restent actives pour tout le reste.
+         */
+        public boolean ignorerProtections = true;
         /** "id=poids" */
         public List<String> types = new ArrayList<>(List.of(
                 "citizeneclipse:shadow_zombie=35",

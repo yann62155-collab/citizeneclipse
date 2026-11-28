@@ -108,6 +108,13 @@ Principales clés : `horairesOuverture`, `eclipsesAutoParSemaine`, `approcheMinu
 `forcerJour`, `web.port`, `web.urlPublique`, `creatures.monstresMaxParJoueur`, `creatures.types`,
 `vision.casquesProtecteurs`, `annonces.rappelsMinutes`.
 
+## Zones protégées (village, régions, claims)
+
+Avec `creatures.ignorerProtections: true` (par défaut), les créatures et moines d'éclipse apparaissent **aussi dans
+le village et les zones protégées**, même si une règle de protection y interdit le spawn des monstres.
+Seules les créatures d'éclipse passent : en dehors de l'éclipse, et pour tous les autres monstres, les règles restent actives.
+Mettre `false` pour que l'éclipse respecte à nouveau les zones protégées.
+
 ## Compatibilité
 
 - Aucune dépendance externe, aucun mixin. Le site web utilise uniquement `java.net`.
