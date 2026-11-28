@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calendrier des éclipses — Citizen</title>
+<title>Calendrier du Royaume — Citizen</title>
 <style>
   :root{
     --noir:#0d0b0a; --noir2:#171310; --parch:#e9dcc0; --parch2:#cdb98f;
@@ -46,6 +46,11 @@
   .ev{display:block;margin-top:3px;background:var(--rouge);border:1px solid var(--rouge2);color:#f6e7c9;border-radius:3px;
       padding:2px 4px;font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ev.admin{background:#4a2a6a;border-color:#6d3f9a}
+  .ev.ext{background:#2a221a;border-color:var(--or2)}
+  .dot{width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;border:1px solid var(--or2)}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:.78rem;color:var(--gris)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:12px;height:12px;border-radius:2px;display:inline-block;border:1px solid var(--or2)}
   ul.list{list-style:none;margin:0;padding:0}
   ul.list li{padding:10px 0;border-bottom:1px dashed rgba(138,109,26,.35);display:flex;gap:12px;align-items:center}
   ul.list li:last-child{border-bottom:0}
@@ -61,7 +66,7 @@
 <body>
 <header>
   <div class="srv" id="srv">CITIZEN</div>
-  <h1>Calendrier des Éclipses</h1>
+  <h1>Calendrier du Royaume</h1>
   <div class="orn">✦ ☾ ✦</div>
 </header>
 
@@ -101,13 +106,18 @@
       <button id="nextm" aria-label="Mois suivant">›</button>
     </div>
     <div class="grid" id="grid"></div>
+    <div class="legend" id="legend"></div>
   </section>
 
   <div style="display:grid;gap:18px;align-content:start">
     <section class="card">
       <h2>Prochaines éclipses</h2>
       <ul class="list" id="list"><li class="muted">Chargement…</li></ul>
-      <p style="margin:14px 0 0"><a class="btn" href="/eclipses.ics">📅 Ajouter à mon agenda</a></p>
+      <p style="margin:14px 0 0"><a class="btn" href="/eclipses.ics">📅 Ajouter à mon agenda</a> <span class="muted" style="font-size:.8rem">(éclipses et régénérations)</span></p>
+    </section>
+    <section class="card" id="evcard" style="display:none">
+      <h2>Régénérations du monde</h2>
+      <ul class="list" id="evlist"></ul>
     </section>
     <section class="card">
       <h2>Heures d'ouverture</h2>
@@ -171,7 +181,7 @@
       $("srv").textContent = (data.server || "CITIZEN").toUpperCase();
       $("foot").textContent = "Heures affichées : " + tz() + " · mise à jour automatique";
       if (!view){ const p = parts(now()); view = {y:p.y, m:p.m}; }
-      renderList(); renderHours(); renderCal(); tick();
+      renderList(); renderEvents(); renderHours(); renderCal(); tick();
     }catch(e){
       $("title").textContent = "Serveur injoignable";
       $("sub").textContent = "Le calendrier se met à jour quand le serveur est en ligne.";
@@ -240,6 +250,25 @@
       fmtHour(e.approachStart) + ' · fin ' + fmtHour(e.recedeEnd) + (e.source === "ADMIN" ? ' · décrétée par le Royaume' : '') + '</div></div></li>'
     ).join("") : '<li class="muted">Aucune éclipse planifiée.</li>';
   }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+  function soon(ms){ const m = Math.max(0, Math.round(ms/60000)), d = Math.floor(m/1440), h = Math.floor(m%1440/60), mm = m%60;
+    return d ? d + " j " + h + " h" : h ? h + " h " + String(mm).padStart(2,"0") : mm + " min"; }
+  function evs(){ return (data && data.evenements) || []; }
+  function renderEvents(){
+    const t = now();
+    const next = {};
+    evs().filter(e => (e.fin || e.debut) > t).forEach(e => { const k = e.type || e.titre; if (!next[k]) next[k] = e; });
+    const list = Object.values(next).sort((a,b)=>a.debut-b.debut);
+    $("evcard").style.display = list.length ? "" : "none";
+    $("evlist").innerHTML = list.map(e =>
+      '<li><span class="dot" style="background:' + esc(e.couleur || "#2a221a") + '">' + esc(e.icone || "✦") + '</span><div><div>' + esc(e.titre) +
+      '</div><div class="muted">' + cap(fmtLong(e.debut)) + ' · dans ' + soon(e.debut - t) + '</div>' +
+      (e.description ? '<div class="muted" style="font-size:.82rem;margin-top:3px">' + esc(e.description) + '</div>' : '') + '</div></li>'
+    ).join("");
+    const seen = {}, leg = ['<span><i style="background:var(--rouge)"></i>Éclipse</span>'];
+    evs().forEach(e => { const k = e.type || e.titre; if (!seen[k]){ seen[k] = 1; leg.push('<span><i style="background:' + esc(e.couleur || "#2a221a") + '"></i>' + esc(e.titre) + '</span>'); } });
+    $("legend").innerHTML = leg.join("");
+  }
   function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
 
   function renderHours(){
@@ -264,6 +293,8 @@
       const k = p.y + "-" + p.m + "-" + p.d;
       (byDay[k] = byDay[k] || []).push(e);
     });
+    const extByDay = {};
+    evs().forEach(e => { const p = parts(e.debut); const k = p.y + "-" + p.m + "-" + p.d; (extByDay[k] = extByDay[k] || []).push(e); });
     let html = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(d => '<div class="dow">'+d+'</div>').join("");
     const total = Math.ceil((startDow + daysIn) / 7) * 7;
     for (let i = 0; i < total; i++){
@@ -275,7 +306,9 @@
       if (dy === today.y && dm === today.m && dd === today.d) cls.push("today");
       const evs = (byDay[k] || []).map(e => '<span class="ev' + (e.source === "ADMIN" ? " admin" : "") + '" title="Éclipse totale à ' +
         fmtHour(e.totalityStart) + '">☾ ' + fmtHour(e.totalityStart) + '</span>').join("");
-      html += '<div class="' + cls.join(" ") + '"><span class="n">' + dd + '</span>' + evs + '</div>';
+      const ext = (extByDay[k] || []).map(e => '<span class="ev ext" style="background:' + esc(e.couleur || "") + '" title="' + esc(e.titre) + ' à ' +
+        fmtHour(e.debut) + '">' + esc(e.icone || "✦") + ' ' + fmtHour(e.debut) + '</span>').join("");
+      html += '<div class="' + cls.join(" ") + '"><span class="n">' + dd + '</span>' + evs + ext + '</div>';
     }
     $("grid").innerHTML = html;
   }
