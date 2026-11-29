@@ -574,6 +574,11 @@ public final class EclipseManager {
         }
         markEclipseMob(mob, c);
         level.addFreshEntityWithPassengers(mob);
+        if (!mob.isAddedToLevel()) {
+            reportBlocked(mob, pos);
+            mob.discard();
+            return false;
+        }
         mob.getSelfAndPassengers().forEach(e -> eclipseMobs.add(e.getUUID()));
         return true;
     }
@@ -588,6 +593,20 @@ public final class EclipseManager {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
         } else {
             EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
+        }
+    }
+
+    private long lastBlockedLog = 0;
+    public int blockedCount = 0;
+
+    /** Un autre mod a empêché l'apparition malgré tout : on le note dans les logs (au plus 1 fois par minute). */
+    private void reportBlocked(Entity e, BlockPos pos) {
+        blockedCount++;
+        long now = System.currentTimeMillis();
+        if (now - lastBlockedLog > 60_000) {
+            lastBlockedLog = now;
+            CitizenEclipse.LOGGER.warn("[Eclipse] Apparition de {} en {} bloquée par un autre mod (protection ?). Total bloquées : {}",
+                    BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()), pos.toShortString(), blockedCount);
         }
     }
 
@@ -607,7 +626,12 @@ public final class EclipseManager {
 
     private static boolean isValidSpawn(ServerLevel level, BlockPos pos) {
         BlockPos below = pos.below();
-        if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return false;
+        var ground = level.getBlockState(below);
+        if (!ground.isFaceSturdy(level, below, Direction.UP)) {
+            // Chemins de terre, terres labourées, dalles du haut… (sol du village)
+            var shape = ground.getCollisionShape(level, below);
+            if (shape.isEmpty() || shape.max(Direction.Axis.Y) < 0.5) return false;
+        }
         for (BlockPos p : new BlockPos[]{pos, pos.above()}) {
             if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) return false;
             if (!level.getFluidState(p).isEmpty()) return false;
@@ -760,9 +784,12 @@ public final class EclipseManager {
         List<ServerPlayer> candidates = new ArrayList<>();
         for (ServerLevel l : eclipseLevels(server)) {
             if (l.getDifficulty() == Difficulty.PEACEFUL) continue;
-            for (ServerPlayer p : l.players()) if (!p.isCreative() && !p.isSpectator()) candidates.add(p);
+            for (ServerPlayer p : l.players()) if (!p.isSpectator()) candidates.add(p);
         }
         if (candidates.isEmpty()) return null;
+        // On préfère un joueur en survie s'il y en a un.
+        List<ServerPlayer> survival = candidates.stream().filter(p -> !p.isCreative()).toList();
+        if (!survival.isEmpty()) candidates = new ArrayList<>(survival);
         return candidates.get(server.overworld().getRandom().nextInt(candidates.size()));
     }
 
@@ -793,6 +820,11 @@ public final class EclipseManager {
         monk.setHealth(monk.getMaxHealth());
         markEclipseMob(monk, cfg.creatures);
         level.addFreshEntity(monk);
+        if (!monk.isAddedToLevel()) {
+            reportBlocked(monk, pos);
+            monk.discard();
+            return null;
+        }
         eclipseMobs.add(monk.getUUID());
         level.sendParticles(ParticleTypes.SQUID_INK, monk.getX(), monk.getY() + 1, monk.getZ(), 30, 0.5, 1.0, 0.5, 0.05);
         return monk;

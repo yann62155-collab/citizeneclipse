@@ -136,7 +136,9 @@ public final class EclipseCommand {
         String phase = cur == null ? "aucune éclipse en cours" : "éclipse #" + cur.id + " en phase " + cur.phase(now).key;
         int mobs = EclipseManager.get().trackedMobCount();
         EclipseConfig cfg = EclipseConfig.get();
-        c.getSource().sendSuccess(() -> Texts.msg("Statut : " + phase + ", " + mobs + " créature(s) d'éclipse, site web "
+        int blocked = EclipseManager.get().blockedCount;
+        c.getSource().sendSuccess(() -> Texts.msg("Statut : " + phase + ", " + mobs + " créature(s) d'éclipse"
+                + (blocked > 0 ? ", " + blocked + " apparition(s) bloquée(s) par un autre mod" : "") + ", site web "
                 + (cfg.web.active ? "port " + cfg.web.port : "désactivé") + "."), false);
         return 1;
     }
@@ -260,8 +262,11 @@ public final class EclipseCommand {
             c.getSource().sendFailure(Component.literal("Les éclipses ne touchent pas cette dimension (" + player.level().dimension().location() + ")."));
             return 0;
         }
+        int blockedBefore = EclipseManager.get().blockedCount;
         var rep = EclipseManager.get().spawnWave(c.getSource().getServer(), cfg, player);
-        String why = rep.peaceful > 0 ? " Difficulté PAISIBLE : aucun monstre possible."
+        int blocked = EclipseManager.get().blockedCount - blockedBefore;
+        String why = blocked > 0 ? " " + blocked + " bloquée(s) par un autre mod de protection."
+                : rep.peaceful > 0 ? " Difficulté PAISIBLE : aucun monstre possible."
                 : rep.capReached > 0 ? " Limite atteinte (" + cfg.creatures.monstresMaxParJoueur + " par joueur / " + cfg.creatures.maxTotal + " au total)."
                 : rep.noPosition > 0 ? " " + rep.noPosition + " sans emplacement valide (eau, blocs, chunks non chargés)." : "";
         c.getSource().sendSuccess(() -> Texts.msg(rep.spawned + " créature(s) d'éclipse apparue(s)." + why), false);

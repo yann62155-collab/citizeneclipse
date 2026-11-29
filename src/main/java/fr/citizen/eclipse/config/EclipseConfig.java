@@ -36,7 +36,7 @@ public final class EclipseConfig {
         return FMLPaths.CONFIGDIR.get().resolve(CitizenEclipse.MODID);
     }
 
-    public static final int CONFIG_VERSION = 3;
+    public static final int CONFIG_VERSION = 4;
     /** Ne pas modifier : sert à mettre à jour les anciennes configs. */
     public int versionConfig = 0;
 
@@ -114,7 +114,8 @@ public final class EclipseConfig {
         public boolean spawnNaturelEnPleinJour = true;
         public boolean resistantsAuSoleil = true;
         public boolean disparaissentALaFin = true;
-        public boolean ignorerCreatifSpectateur = true;
+        /** true = pas de vagues autour des joueurs en créatif/spectateur. */
+        public boolean ignorerCreatifSpectateur = false;
         /**
          * Les créatures et moines d'éclipse apparaissent même dans les zones protégées
          * (villages, régions façon WorldGuard, claims qui interdisent le spawn des monstres).
@@ -229,6 +230,11 @@ public final class EclipseConfig {
             if (creatures.tailleGroupeMax <= 0) creatures.tailleGroupeMax = d.tailleGroupeMax;
             if (creatures.tailleMutant <= 0) creatures.tailleMutant = d.tailleMutant;
             if (creatures.chanceMutantPourcent <= 0) creatures.chanceMutantPourcent = d.chanceMutantPourcent;
+        }
+        if (versionConfig < 4 && creatures != null) {
+            // v4 : les vagues viennent aussi autour des admins en créatif, et passent les zones protégées.
+            creatures.ignorerCreatifSpectateur = false;
+            creatures.ignorerProtections = true;
         }
         versionConfig = CONFIG_VERSION;
     }
