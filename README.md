@@ -115,6 +115,12 @@ le village et les zones protégées**, même si une règle de protection y inter
 Seules les créatures d'éclipse passent : en dehors de l'éclipse, et pour tous les autres monstres, les règles restent actives.
 Mettre `false` pour que l'éclipse respecte à nouveau les zones protégées.
 
+## Bâtiments d'entreprises (Citizen Patron)
+
+Aucun monstre n'apparaît dans les bâtiments d'entreprises recensés par Citizen Patron (`world/citizenpatron/zones.json`,
+relu automatiquement quand il change) : ni les créatures et moines de l'éclipse, ni les monstres naturels.
+Marge de 2 blocs autour de chaque bâtiment. Réglage : `creatures.aucunMonstreDansEntreprises` (true par défaut).
+
 ## Compatibilité
 
 - Aucune dépendance externe, aucun mixin. Le site web utilise uniquement `java.net`.

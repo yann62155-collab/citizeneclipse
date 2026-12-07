@@ -612,7 +612,8 @@ public final class EclipseManager {
 
     /** Une créature d'éclipse doit-elle passer outre une interdiction d'apparition ? */
     public boolean shouldForceJoin(Entity entity) {
-        return running && EclipseConfig.get().creatures.ignorerProtections && entity.getTags().contains(MOB_TAG);
+        return running && EclipseConfig.get().creatures.ignorerProtections && entity.getTags().contains(MOB_TAG)
+                && !PatronZones.inside(entity.level(), entity.blockPosition());
     }
 
     private static void markEclipseMob(Mob mob, EclipseConfig.Creatures c) {
@@ -625,6 +626,7 @@ public final class EclipseManager {
     }
 
     private static boolean isValidSpawn(ServerLevel level, BlockPos pos) {
+        if (PatronZones.inside(level, pos)) return false; // bâtiments d'entreprises (Citizen Patron)
         BlockPos below = pos.below();
         var ground = level.getBlockState(below);
         if (!ground.isFaceSturdy(level, below, Direction.UP)) {
@@ -658,7 +660,12 @@ public final class EclipseManager {
      * (la règle « il faut qu'il fasse sombre » est levée). Retourne true pour forcer l'autorisation.
      */
     public boolean allowNaturalSpawn(EntityType<?> type, net.minecraft.world.level.Level level, MobSpawnType spawnType, boolean defaultResult) {
+        return allowNaturalSpawn(type, level, spawnType, defaultResult, null);
+    }
+
+    public boolean allowNaturalSpawn(EntityType<?> type, net.minecraft.world.level.Level level, MobSpawnType spawnType, boolean defaultResult, BlockPos pos) {
         if (defaultResult) return false;
+        if (pos != null && PatronZones.inside(level, pos)) return false;
         if (spawnType != MobSpawnType.NATURAL && spawnType != MobSpawnType.CHUNK_GENERATION) return false;
         if (!isConfiguredType(type)) return false;
         return naturalBoostActive(level);
@@ -705,6 +712,12 @@ public final class EclipseManager {
 
     /** Appelé quand une entité rejoint un monde. Retourne true s'il faut l'empêcher d'apparaître. */
     public boolean onEntityJoin(Entity entity, boolean loadedFromDisk) {
+        // Aucun monstre n'apparaît dans les bâtiments d'entreprises recensés par Citizen Patron.
+        if (!loadedFromDisk && EclipseConfig.get().creatures.aucunMonstreDansEntreprises
+                && entity instanceof Mob && entity.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
+                && PatronZones.inside(entity.level(), entity.blockPosition())) {
+            return true;
+        }
         if (!entity.getTags().contains(MOB_TAG)) {
             // Monstre apparu naturellement pendant l'éclipse : il devient une créature d'éclipse.
             if (!loadedFromDisk && entity instanceof Mob mob && mob.getSpawnType() == MobSpawnType.NATURAL

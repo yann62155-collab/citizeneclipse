@@ -138,7 +138,8 @@ public final class EclipseCommand {
         EclipseConfig cfg = EclipseConfig.get();
         int blocked = EclipseManager.get().blockedCount;
         c.getSource().sendSuccess(() -> Texts.msg("Statut : " + phase + ", " + mobs + " créature(s) d'éclipse"
-                + (blocked > 0 ? ", " + blocked + " apparition(s) bloquée(s) par un autre mod" : "") + ", site web "
+                + (blocked > 0 ? ", " + blocked + " apparition(s) bloquée(s) par un autre mod" : "")
+                + ", " + fr.citizen.eclipse.PatronZones.count() + " bâtiment(s) d'entreprise sans monstres, site web "
                 + (cfg.web.active ? "port " + cfg.web.port : "désactivé") + "."), false);
         return 1;
     }

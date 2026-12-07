@@ -122,6 +122,8 @@ public final class EclipseConfig {
          * Seules les créatures d'éclipse passent : les règles restent actives pour tout le reste.
          */
         public boolean ignorerProtections = true;
+        /** Aucun monstre (éclipse ou naturel) n'apparaît dans les bâtiments d'entreprises recensés par Citizen Patron. */
+        public boolean aucunMonstreDansEntreprises = true;
         /** "id=poids" */
         public List<String> types = new ArrayList<>(List.of(
                 "citizeneclipse:shadow_zombie=35",

@@ -21,6 +21,7 @@ public class ServerEvents {
     @SubscribeEvent
     public void onServerStarted(ServerStartedEvent event) {
         EclipseManager.get().onServerStarted(event.getServer());
+        PatronZones.init(event.getServer());
         EclipseConfig.Web web = EclipseConfig.get().web;
         if (web.active && (!web.seulementServeurDedie || event.getServer().isDedicatedServer())) {
             EclipseWebServer.start();
@@ -78,7 +79,7 @@ public class ServerEvents {
     public void onSpawnPlacement(MobSpawnEvent.SpawnPlacementCheck event) {
         if (event.getResult() == MobSpawnEvent.SpawnPlacementCheck.Result.FAIL) return;
         Level level = event.getLevel().getLevel();
-        if (EclipseManager.get().allowNaturalSpawn(event.getEntityType(), level, event.getSpawnType(), event.getDefaultResult())) {
+        if (EclipseManager.get().allowNaturalSpawn(event.getEntityType(), level, event.getSpawnType(), event.getDefaultResult(), event.getPos())) {
             event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.SUCCEED);
         }
     }
@@ -89,7 +90,7 @@ public class ServerEvents {
         if (event.getResult() == MobSpawnEvent.PositionCheck.Result.FAIL) return;
         var mob = event.getEntity();
         Level level = event.getLevel().getLevel();
-        if (EclipseManager.get().allowNaturalSpawn(mob.getType(), level, event.getSpawnType(), false)
+        if (EclipseManager.get().allowNaturalSpawn(mob.getType(), level, event.getSpawnType(), false, mob.blockPosition())
                 && mob.checkSpawnObstruction(event.getLevel())) {
             event.setResult(MobSpawnEvent.PositionCheck.Result.SUCCEED);
         }
